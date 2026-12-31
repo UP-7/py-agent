@@ -1,0 +1,4 @@
+{"id": "count-all", "question": "一共有多少个订单？", "expected": "8", "tags": ["count"]}
+{"id": "count-paid", "question": "已支付的订单有多少个？", "expected": "5", "tags": ["count", "filter"]}
+{"id": "sum-paid", "question": "已支付订单的总金额是多少元？", "expected": "1500", "difficulty": "medium", "tags": ["sum", "filter"]}
+{"id": "top-customer", "question": "已支付金额最高的客户叫什么名字？", "expected": "张三", "difficulty": "hard", "tags": ["join", "group"]}
