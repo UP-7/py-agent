@@ -8,9 +8,12 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.170.8",
     "openai>=3.77.0",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.5",
+    "sqlalchemy>=2.1.10",
+    "uvicorn>=0.58.0",
 ]
 
 [project.scripts]
@@ -24,5 +27,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest>=9.2.0",
 ]

@@ -68,10 +68,24 @@ async def evaluate_case(
 
 
 async def evaluate(
-    agent: Agent, cases: list[EvalCase], concurrency: int = 4, timeout: float = 120
+    agent: Agent,
+    cases: list[EvalCase],
+    concurrency: int = 4,
+    timeout: float = 120,
+    on_result: Callable[[int, CaseResult], Awaitable[None]] | None = None,
 ) -> list[CaseResult]:
-    """并发运行所有用例，同时最多运行 concurrency 条，结果顺序与用例一致。"""
+    """并发运行所有用例，同时最多运行 concurrency 条，结果顺序与用例一致。
+
+    每完成一条就调用一次 on_result，传入它是第几条（从 0 开始）和它的结果。
+    """
     semaphore = asyncio.Semaphore(concurrency)
+
+    async def run_one(position: int, case: EvalCase) -> CaseResult:
+        result = await evaluate_case(agent, case, semaphore, timeout)
+        if on_result:
+            await on_result(position, result)
+        return result
+
     return await asyncio.gather(
-        *(evaluate_case(agent, case, semaphore, timeout) for case in cases)
+        *(run_one(position, case) for position, case in enumerate(cases))
     )

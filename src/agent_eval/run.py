@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from agent_eval.agent import AgentResult, run_agent
-from agent_eval.config import create_client, ensure_database
+from agent_eval.config import ConfigError, create_client, ensure_database
 from agent_eval.evaluator import evaluate
 from agent_eval.loader import CaseLoadError, load_cases
 
@@ -14,7 +14,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="批量评测订单 Agent")
     parser.add_argument("path", type=Path, help="JSONL 用例文件路径")
     parser.add_argument("--concurrency", type=int, default=4, help="同时运行几条用例")
-    parser.add_argument("--difficulty", choices=["easy", "medium", "hard"], help="只跑哪个难度")
+    parser.add_argument(
+        "--difficulty", choices=["easy", "medium", "hard"], help="只跑哪个难度"
+    )
     args = parser.parse_args()
     if args.concurrency < 1:
         parser.error("--concurrency 不能小于 1")
@@ -28,7 +30,10 @@ def main() -> None:
     if not cases:
         sys.exit("没有可运行的用例")
 
-    client = create_client()
+    try:
+        client = create_client()
+    except ConfigError as error:
+        sys.exit(str(error))
     db_path = ensure_database()
 
     async def agent(question: str) -> AgentResult:

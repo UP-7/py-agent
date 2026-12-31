@@ -5,7 +5,7 @@ import sys
 from openai import OpenAIError
 
 from agent_eval.agent import AgentError, run_agent
-from agent_eval.config import create_client, ensure_database
+from agent_eval.config import ConfigError, create_client, ensure_database
 
 
 def main() -> None:
@@ -13,7 +13,10 @@ def main() -> None:
     parser.add_argument("question", help="要问的问题")
     args = parser.parse_args()
 
-    client = create_client()
+    try:
+        client = create_client()
+    except ConfigError as error:
+        sys.exit(str(error))
     db_path = ensure_database()
     try:
         result = asyncio.run(run_agent(client, db_path, args.question))

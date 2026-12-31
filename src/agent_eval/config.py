@@ -1,5 +1,4 @@
 import os
-import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -10,12 +9,16 @@ from agent_eval.database import create_database
 DB_PATH = Path("data/orders.db")
 
 
+class ConfigError(Exception):
+    """缺少运行所需的配置。"""
+
+
 def create_client() -> AsyncOpenAI:
     """从 .env 读取 Key 并创建模型客户端。限流和网络错误由 SDK 自动重试。"""
     load_dotenv()
     api_key = os.environ.get("DEEPSEEK_API_KEY")
     if not api_key:
-        sys.exit("请先在 .env 中填写 DEEPSEEK_API_KEY")
+        raise ConfigError("请先在 .env 中填写 DEEPSEEK_API_KEY")
     return AsyncOpenAI(
         api_key=api_key,
         base_url="https://api.deepseek.com",
