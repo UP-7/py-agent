@@ -3,7 +3,7 @@ import json
 import sqlite3
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from openai import AsyncOpenAI
 from pydantic import BaseModel
@@ -62,7 +62,9 @@ class AgentConfig(BaseModel):
     max_steps: int = 8
 
 
-AGENTS = {
+AgentName = Literal["default", "no-format", "few-steps"]
+
+AGENTS: dict[AgentName, AgentConfig] = {
     "default": AgentConfig(),
     # 下面两种是故意变弱的，用来产生错题
     "no-format": AgentConfig(

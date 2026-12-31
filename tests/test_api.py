@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from agent_eval.agent import AgentResult
+from agent_eval.agent import AgentConfig, AgentResult
 from agent_eval.api import app
 from agent_eval.config import ConfigError
 from agent_eval.evaluator import Agent
@@ -16,7 +16,7 @@ from agent_eval.models import EvalCase
 
 
 @asynccontextmanager
-async def open_fake_agent() -> AsyncIterator[Agent]:
+async def open_fake_agent(config: AgentConfig) -> AsyncIterator[Agent]:
     """不调用模型，永远回答 8。"""
 
     async def agent(question: str) -> AgentResult:
@@ -26,7 +26,7 @@ async def open_fake_agent() -> AsyncIterator[Agent]:
 
 
 @asynccontextmanager
-async def open_stuck_agent() -> AsyncIterator[Agent]:
+async def open_stuck_agent(config: AgentConfig) -> AsyncIterator[Agent]:
     """第一题立刻回答，其他题一直不回答。"""
 
     async def agent(question: str) -> AgentResult:
@@ -38,7 +38,7 @@ async def open_stuck_agent() -> AsyncIterator[Agent]:
 
 
 @asynccontextmanager
-async def open_broken_agent() -> AsyncIterator[Agent]:
+async def open_broken_agent(config: AgentConfig) -> AsyncIterator[Agent]:
     raise ConfigError("缺少 Key")
     yield
 
@@ -140,7 +140,13 @@ def test_list_runs_newest_first(client: TestClient) -> None:
 
 
 @pytest.mark.parametrize(
-    "body", [{"difficulty": "super"}, {"concurrency": 0}, {"concurrency": 11}]
+    "body",
+    [
+        {"difficulty": "super"},
+        {"concurrency": 0},
+        {"concurrency": 11},
+        {"agent": "nobody"},
+    ],
 )
 def test_invalid_request_is_rejected(client: TestClient, body: dict[str, Any]) -> None:
     assert client.post("/runs", json=body).status_code == 422
@@ -148,3 +154,28 @@ def test_invalid_request_is_rejected(client: TestClient, body: dict[str, Any]) -
 
 def test_missing_run_returns_404(client: TestClient) -> None:
     assert client.get("/runs/999").status_code == 404
+
+
+def test_compare_runs(client: TestClient) -> None:
+    client.post("/runs", json={"agent": "no-format"})
+    client.post("/runs", json={"difficulty": "easy"})
+    for run_id in (1, 2):
+        wait_for(client, run_id, "status", "running")
+
+    body = client.get("/compare?before=1&after=2").json()
+
+    assert (body["before"]["agent"], body["after"]["agent"]) == ("no-format", "default")
+    assert (body["improved"], body["regressed"]) == ([], [])
+    assert (body["both_passed"], body["both_not_passed"]) == (1, 1)
+    assert body["skipped"] == ["c", "d"]
+    assert client.get("/compare?before=1&after=999").status_code == 404
+
+
+def test_unfinished_run_cannot_be_compared(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("agent_eval.api.open_agent", open_broken_agent)
+    client.post("/runs", json={})
+    wait_for(client, 1, "status", "running")
+
+    assert client.get("/compare?before=1&after=1").status_code == 409

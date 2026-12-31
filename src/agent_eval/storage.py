@@ -22,6 +22,7 @@ class RunRecord(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     created_at: Mapped[datetime]  # UTC 时间
+    agent: Mapped[str]
     status: Mapped[str]
     total: Mapped[int]
     error: Mapped[str | None]
@@ -43,6 +44,7 @@ class RunSummary(BaseModel):
 
     id: int
     created_at: datetime
+    agent: str
     status: RunStatus
     total: int
     completed: int
@@ -63,6 +65,7 @@ def to_summary(record: RunRecord, statuses: list[str]) -> RunSummary:
     return RunSummary(
         id=record.id,
         created_at=record.created_at.replace(tzinfo=UTC),
+        agent=record.agent,
         status=record.status,
         total=record.total,
         completed=len(statuses),
@@ -80,10 +83,11 @@ class RunStore:
         self.engine = create_engine(f"sqlite:///{path}")
         Base.metadata.create_all(self.engine)
 
-    def create(self, total: int) -> RunSummary:
+    def create(self, total: int, agent: str) -> RunSummary:
         """登记一次新的评测，返回带编号的概况。"""
         record = RunRecord(
             created_at=datetime.now(UTC).replace(tzinfo=None),
+            agent=agent,
             status="running",
             total=total,
         )

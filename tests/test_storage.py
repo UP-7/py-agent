@@ -21,7 +21,7 @@ def test_run_survives_reopening(tmp_path: Path) -> None:
     first, second = make_result("a"), make_result("b")
 
     store = RunStore(path)
-    run_id = store.create(total=2).id
+    run_id = store.create(total=2, agent="no-format").id
     store.add_result(run_id, 1, second)
     store.add_result(run_id, 0, first)
     store.finish(run_id, "finished")
@@ -29,4 +29,4 @@ def test_run_survives_reopening(tmp_path: Path) -> None:
     run = RunStore(path).get(run_id)
     assert run is not None
     assert run.results == [first, second]
-    assert (run.status, run.score) == ("finished", 1.0)
+    assert (run.agent, run.status, run.score) == ("no-format", "finished", 1.0)
