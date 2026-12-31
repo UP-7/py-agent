@@ -12,6 +12,7 @@ from agent_eval.agent import AgentResult
 from agent_eval.api import app
 from agent_eval.config import ConfigError
 from agent_eval.evaluator import Agent
+from agent_eval.models import EvalCase
 
 
 @asynccontextmanager
@@ -29,7 +30,7 @@ async def open_stuck_agent() -> AsyncIterator[Agent]:
     """第一题立刻回答，其他题一直不回答。"""
 
     async def agent(question: str) -> AgentResult:
-        if question != "一共有多少个订单？":
+        if question != "第一题":
             await asyncio.sleep(60)
         return AgentResult(answer="8", steps=[])
 
@@ -44,7 +45,18 @@ async def open_broken_agent() -> AsyncIterator[Agent]:
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """测试使用临时成绩库和假 Agent。"""
+    """测试使用临时题目、临时成绩库和假 Agent。"""
+    cases = [
+        EvalCase(id="a", question="第一题", expected="8", difficulty="easy"),
+        EvalCase(id="b", question="第二题", expected="5", difficulty="easy"),
+        EvalCase(id="c", question="第三题", expected="1500", difficulty="medium"),
+        EvalCase(id="d", question="第四题", expected="张三", difficulty="hard"),
+    ]
+    cases_path = tmp_path / "cases.jsonl"
+    cases_path.write_text(
+        "\n".join(case.model_dump_json() for case in cases), encoding="utf-8"
+    )
+    monkeypatch.setattr("agent_eval.api.CASES_PATH", cases_path)
     monkeypatch.setattr("agent_eval.api.RUNS_DB_PATH", tmp_path / "runs.db")
     monkeypatch.setattr("agent_eval.api.open_agent", open_fake_agent)
 

@@ -27,7 +27,7 @@ def test_run_sql_returns_rows(db_path: Path) -> None:
         "SELECT COUNT(*) AS total, SUM(amount) AS amount FROM orders WHERE status = 'paid'",
     )
 
-    assert json.loads(result) == {"columns": ["total", "amount"], "rows": [[5, 1500]]}
+    assert json.loads(result) == {"columns": ["total", "amount"], "rows": [[17, 7720]]}
 
 
 @pytest.mark.parametrize(

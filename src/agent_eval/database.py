@@ -4,34 +4,10 @@ import time
 from contextlib import closing
 from pathlib import Path
 
+from agent_eval.sample_data import CUSTOMERS, ORDERS, PRODUCTS, SCHEMA
+
 MAX_ROWS = 50
 MAX_SQL_SECONDS = 5.0
-
-SCHEMA = """
-CREATE TABLE customers (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL
-);
-CREATE TABLE orders (
-    id INTEGER PRIMARY KEY,
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    amount INTEGER NOT NULL, -- 金额，单位：元
-    status TEXT NOT NULL -- paid 已支付, pending 待支付, cancelled 已取消
-);
-"""
-
-CUSTOMERS = [(1, "张三"), (2, "李四"), (3, "王五")]
-
-ORDERS = [
-    (1, 1, 500, "paid"),
-    (2, 1, 300, "paid"),
-    (3, 2, 400, "paid"),
-    (4, 3, 200, "paid"),
-    (5, 3, 100, "paid"),
-    (6, 2, 1000, "pending"),
-    (7, 3, 250, "cancelled"),
-    (8, 1, 50, "pending"),
-]
 
 
 def create_database(path: Path) -> None:
@@ -39,8 +15,18 @@ def create_database(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as connection:
         connection.executescript(SCHEMA)
-        connection.executemany("INSERT INTO customers VALUES (?, ?)", CUSTOMERS)
-        connection.executemany("INSERT INTO orders VALUES (?, ?, ?, ?)", ORDERS)
+        connection.executemany("INSERT INTO customers VALUES (?, ?, ?)", CUSTOMERS)
+        connection.executemany("INSERT INTO products VALUES (?, ?, ?, ?)", PRODUCTS)
+        for order_id, customer_id, created_at, status, items in ORDERS:
+            amount = sum(quantity * unit_price for _, quantity, unit_price in items)
+            connection.execute(
+                "INSERT INTO orders VALUES (?, ?, ?, ?, ?)",
+                (order_id, customer_id, created_at, status, amount),
+            )
+            connection.executemany(
+                "INSERT INTO order_items VALUES (?, ?, ?, ?)",
+                [(order_id, *item) for item in items],
+            )
         connection.commit()
 
 

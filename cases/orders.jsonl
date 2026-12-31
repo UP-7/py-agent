@@ -1,4 +1,13 @@
-{"id": "count-all", "question": "一共有多少个订单？", "expected": "8", "tags": ["count"]}
-{"id": "count-paid", "question": "已支付的订单有多少个？", "expected": "5", "tags": ["count", "filter"]}
-{"id": "sum-paid", "question": "已支付订单的总金额是多少元？", "expected": "1500", "difficulty": "medium", "tags": ["sum", "filter"]}
-{"id": "top-customer", "question": "已支付金额最高的客户叫什么名字？", "expected": "张三", "difficulty": "hard", "tags": ["join", "group"]}
+{"id": "count-all", "question": "一共有多少个订单？", "expected": "24", "tags": ["count"]}
+{"id": "count-paid", "question": "已支付的订单有多少个？", "expected": "17", "tags": ["count", "filter"]}
+{"id": "sum-paid", "question": "已支付订单的总金额是多少元？", "expected": "7720", "difficulty": "medium", "tags": ["sum", "filter"]}
+{"id": "top-customer", "question": "已支付金额最高的客户叫什么名字？", "expected": "张三", "difficulty": "medium", "tags": ["join", "group"]}
+{"id": "never-ordered", "question": "有几位客户从来没有下过单？", "expected": "2", "difficulty": "medium", "tags": ["join", "missing"]}
+{"id": "november-sales", "question": "2026 年 11 月的销售额是多少元？", "expected": "2940", "difficulty": "medium", "tags": ["sum", "date", "business-rule"]}
+{"id": "top-product", "question": "已支付的订单中，卖出件数最多的商品叫什么？", "expected": "USB数据线", "difficulty": "medium", "tags": ["join", "group"]}
+{"id": "top-3-customers", "question": "已支付金额最高的前 3 位客户是谁？按金额从高到低，只写名字，用顿号分隔。", "expected": "张三、李四、赵六", "difficulty": "hard", "tags": ["join", "group", "list"]}
+{"id": "never-paid", "question": "哪些客户下过单，但没有任何一个已支付的订单？按客户编号从小到大，只写名字，用顿号分隔。", "expected": "吴九、郑十", "difficulty": "hard", "tags": ["join", "missing", "list"]}
+{"id": "category-sales", "question": "外设类商品的销售额是多少元？", "expected": "1880", "difficulty": "hard", "tags": ["join", "sum", "business-rule"]}
+{"id": "orders-with-accessory", "question": "包含配件类商品的已支付订单，订单金额加起来是多少元？", "expected": "2960", "difficulty": "hard", "tags": ["join", "sum", "duplicate"]}
+{"id": "december-drop", "question": "2026 年 12 月的销售额比 11 月下降了百分之几？保留一位小数，只写数字，不要百分号。", "expected": "3.4", "difficulty": "hard", "tags": ["date", "ratio", "business-rule"]}
+{"id": "no-such-data", "question": "客户的平均年龄是多少岁？如果数据库里没有这项数据，只回答：无法回答", "expected": "无法回答", "difficulty": "hard", "tags": ["unanswerable"]}
