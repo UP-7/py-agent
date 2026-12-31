@@ -1,9 +1,9 @@
 import asyncio
 import json
 import sqlite3
+from datetime import date
 from pathlib import Path
 from typing import Any
-from datetime import date
 
 from openai import AsyncOpenAI
 from pydantic import BaseModel
@@ -11,6 +11,9 @@ from pydantic import BaseModel
 from agent_eval.database import get_schema, run_sql
 
 MODEL = "deepseek-flash"
+
+# 工具出错时，返回给模型的文字都以它开头
+TOOL_ERROR_PREFIX = "错误："
 
 SYSTEM_PROMPT = """你是订单数据分析助手，通过查询 SQLite 数据库回答问题。
 先查看表结构，再编写 SQL 查询，不要猜测数据。
@@ -51,8 +54,27 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 
-class AgentError(Exception):
-    """Agent 未能得出答案。"""
+class AgentConfig(BaseModel):
+    """一种 Agent 的设置：提示词、能用哪些工具、最多调用几次模型。"""
+
+    prompt: str = SYSTEM_PROMPT
+    tools: list[str] = ["get_schema", "run_sql", "get_date"]
+    max_steps: int = 8
+
+
+AGENTS = {
+    "default": AgentConfig(),
+    # 下面两种是故意变弱的，用来产生错题
+    "no-format": AgentConfig(
+        prompt="你是订单数据分析助手，通过查询 SQLite 数据库回答问题。"
+    ),
+    "few-steps": AgentConfig(
+        prompt="""你是订单数据分析助手，通过查询 SQLite 数据库回答问题。
+最终只输出答案本身，不要解释，不要带单位。""",
+        tools=["run_sql"],
+        max_steps=3,
+    ),
+}
 
 
 class ToolStep(BaseModel):
@@ -61,6 +83,14 @@ class ToolStep(BaseModel):
     name: str
     arguments: str
     result: str
+
+
+class AgentError(Exception):
+    """Agent 用完了调用次数，仍未得出答案。"""
+
+    def __init__(self, message: str, steps: list[ToolStep]) -> None:
+        super().__init__(message)
+        self.steps = steps
 
 
 class AgentResult(BaseModel):
@@ -77,24 +107,28 @@ def call_tool(db_path: Path, name: str, arguments: str) -> str:
             return run_sql(db_path, json.loads(arguments)["sql"])
         if name == "get_date":
             return date.today().isoformat()
-        return f"错误：没有名为 {name} 的工具"
+        return f"{TOOL_ERROR_PREFIX}没有名为 {name} 的工具"
     except (sqlite3.Error, json.JSONDecodeError, KeyError, TypeError) as error:
-        return f"错误：{type(error).__name__}: {error}"
+        return f"{TOOL_ERROR_PREFIX}{type(error).__name__}: {error}"
 
 
 async def run_agent(
-    client: AsyncOpenAI, db_path: Path, question: str, max_steps: int = 8
+    client: AsyncOpenAI,
+    db_path: Path,
+    question: str,
+    config: AgentConfig = AGENTS["default"],
 ) -> AgentResult:
-    """循环调用模型和工具，直到模型给出答案，或模型调用次数达到 max_steps。"""
+    """循环调用模型和工具，直到模型给出答案，或模型调用次数达到上限。"""
+    tools = [tool for tool in TOOLS if tool["function"]["name"] in config.tools]
     messages: list[Any] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": config.prompt},
         {"role": "user", "content": question},
     ]
     steps: list[ToolStep] = []
 
-    for _ in range(max_steps):
+    for _ in range(config.max_steps):
         response = await client.chat.completions.create(
-            model=MODEL, messages=messages, tools=TOOLS
+            model=MODEL, messages=messages, tools=tools
         )
         message = response.choices[0].message
 
@@ -111,4 +145,4 @@ async def run_agent(
                 {"role": "tool", "tool_call_id": tool_call.id, "content": result}
             )
 
-    raise AgentError(f"调用模型 {max_steps} 次后仍未得出答案")
+    raise AgentError(f"调用模型 {config.max_steps} 次后仍未得出答案", steps)

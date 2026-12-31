@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from agent_eval.agent import AgentResult
+from agent_eval.agent import AgentError, AgentResult, ToolStep
 from agent_eval.evaluator import evaluate, is_correct
 from agent_eval.models import EvalCase
 
@@ -29,6 +29,8 @@ def test_one_bad_case_does_not_affect_others() -> None:
     async def agent(question: str) -> AgentResult:
         if question == "crash":
             raise RuntimeError("出错了")
+        if question == "stuck":
+            raise AgentError("次数用完", [ToolStep(name="x", arguments="", result="")])
         if question == "slow":
             await asyncio.sleep(10)
         return AgentResult(answer="1", steps=[])
@@ -36,18 +38,20 @@ def test_one_bad_case_does_not_affect_others() -> None:
     cases = [
         make_case("crash"),
         make_case("slow"),
+        make_case("stuck"),
         make_case("wrong", expected="2"),
         make_case("right"),
     ]
     results = asyncio.run(evaluate(agent, cases, timeout=0.05))
 
-    assert [result.case.id for result in results] == ["crash", "slow", "wrong", "right"]
-    assert [result.status for result in results] == [
-        "error",
-        "error",
-        "failed",
-        "passed",
+    assert [(result.case.id, result.status, result.failure) for result in results] == [
+        ("crash", "error", "system_error"),
+        ("slow", "error", "timeout"),
+        ("stuck", "error", "step_limit"),
+        ("wrong", "failed", "no_query"),
+        ("right", "passed", None),
     ]
+    assert len(results[2].steps) == 1
 
 
 def test_concurrency_is_limited() -> None:

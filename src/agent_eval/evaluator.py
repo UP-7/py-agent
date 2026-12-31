@@ -6,7 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from agent_eval.agent import AgentResult, ToolStep
+from agent_eval.agent import AgentError, AgentResult, ToolStep
+from agent_eval.failure import FailureType, classify_wrong_answer
 from agent_eval.models import EvalCase
 
 Agent = Callable[[str], Awaitable[AgentResult]]
@@ -19,6 +20,7 @@ class CaseResult(BaseModel):
     status: Literal["passed", "failed", "error"]
     answer: str | None = None
     error: str | None = None
+    failure: FailureType | None = None  # 没答对的原因，答对时为 None
     steps: list[ToolStep] = Field(default_factory=list)
     seconds: float
 
@@ -48,6 +50,16 @@ async def evaluate_case(
                 case=case,
                 status="error",
                 error=f"超过 {timeout} 秒未完成",
+                failure="timeout",
+                seconds=time.perf_counter() - started,
+            )
+        except AgentError as error:
+            return CaseResult(
+                case=case,
+                status="error",
+                error=str(error),
+                failure="step_limit",
+                steps=error.steps,
                 seconds=time.perf_counter() - started,
             )
         except Exception as error:
@@ -55,13 +67,18 @@ async def evaluate_case(
                 case=case,
                 status="error",
                 error=f"{type(error).__name__}: {error}",
+                failure="system_error",
                 seconds=time.perf_counter() - started,
             )
 
+        correct = is_correct(case.expected, result.answer)
         return CaseResult(
             case=case,
-            status="passed" if is_correct(case.expected, result.answer) else "failed",
+            status="passed" if correct else "failed",
             answer=result.answer,
+            failure=None
+            if correct
+            else classify_wrong_answer(case.expected, result.answer, result.steps),
             steps=result.steps,
             seconds=time.perf_counter() - started,
         )
