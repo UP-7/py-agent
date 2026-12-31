@@ -1,15 +1,11 @@
 import argparse
-import os
+import asyncio
 import sys
-from pathlib import Path
 
-from dotenv import load_dotenv
-from openai import OpenAI, OpenAIError
+from openai import OpenAIError
 
 from agent_eval.agent import AgentError, run_agent
-from agent_eval.database import create_database
-
-DB_PATH = Path("data/orders.db")
+from agent_eval.config import create_client, ensure_database
 
 
 def main() -> None:
@@ -17,17 +13,10 @@ def main() -> None:
     parser.add_argument("question", help="要问的问题")
     args = parser.parse_args()
 
-    load_dotenv()
-    api_key = os.environ.get("DEEPSEEK_API_KEY")
-    if not api_key:
-        sys.exit("请先在 .env 中填写 DEEPSEEK_API_KEY")
-
-    if not DB_PATH.exists():
-        create_database(DB_PATH)
-
-    client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com", timeout=60)
+    client = create_client()
+    db_path = ensure_database()
     try:
-        result = run_agent(client, DB_PATH, args.question)
+        result = asyncio.run(run_agent(client, db_path, args.question))
     except (AgentError, OpenAIError) as error:
         sys.exit(f"运行失败：{error}")
 

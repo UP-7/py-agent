@@ -1,9 +1,11 @@
 import json
 import sqlite3
+import time
 from contextlib import closing
 from pathlib import Path
 
 MAX_ROWS = 50
+MAX_SQL_SECONDS = 5.0
 
 SCHEMA = """
 CREATE TABLE customers (
@@ -60,7 +62,10 @@ def get_schema(path: Path) -> str:
 
 def run_sql(path: Path, sql: str) -> str:
     """执行只读 SQL，以 JSON 字符串返回列名和最多 MAX_ROWS 行数据。"""
+    deadline = time.monotonic() + MAX_SQL_SECONDS
     with closing(open_readonly(path)) as connection:
+        # SQLite 每执行 10000 条指令检查一次，超时则中断查询
+        connection.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
         cursor = connection.execute(sql)
         rows = cursor.fetchmany(MAX_ROWS)
         columns = [column[0] for column in cursor.description or []]

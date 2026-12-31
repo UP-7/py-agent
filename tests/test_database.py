@@ -37,3 +37,16 @@ def test_run_sql_returns_rows(db_path: Path) -> None:
 def test_unsafe_sql_is_rejected(db_path: Path, sql: str) -> None:
     with pytest.raises(sqlite3.Error):
         run_sql(db_path, sql)
+
+
+def test_endless_sql_is_interrupted(
+    db_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("agent_eval.database.MAX_SQL_SECONDS", 0.05)
+    endless = (
+        "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) "
+        "SELECT COUNT(*) FROM n"
+    )
+
+    with pytest.raises(sqlite3.OperationalError, match="interrupted"):
+        run_sql(db_path, endless)

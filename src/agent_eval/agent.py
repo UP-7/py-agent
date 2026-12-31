@@ -1,10 +1,11 @@
+import asyncio
 import json
 import sqlite3
 from pathlib import Path
 from typing import Any
 from datetime import date
 
-from openai import OpenAI
+from openai import AsyncOpenAI
 from pydantic import BaseModel
 
 from agent_eval.database import get_schema, run_sql
@@ -40,7 +41,7 @@ TOOLS: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "get_date",
-            "description": "获取当前时间",
+            "description": "获取今天的日期，格式为 YYYY-MM-DD",
             "parameters": {
                 "type": "object",
                 "properties": {},
@@ -81,8 +82,8 @@ def call_tool(db_path: Path, name: str, arguments: str) -> str:
         return f"错误：{type(error).__name__}: {error}"
 
 
-def run_agent(
-    client: OpenAI, db_path: Path, question: str, max_steps: int = 8
+async def run_agent(
+    client: AsyncOpenAI, db_path: Path, question: str, max_steps: int = 8
 ) -> AgentResult:
     """循环调用模型和工具，直到模型给出答案，或模型调用次数达到 max_steps。"""
     messages: list[Any] = [
@@ -92,7 +93,7 @@ def run_agent(
     steps: list[ToolStep] = []
 
     for _ in range(max_steps):
-        response = client.chat.completions.create(
+        response = await client.chat.completions.create(
             model=MODEL, messages=messages, tools=TOOLS
         )
         message = response.choices[0].message
@@ -104,7 +105,7 @@ def run_agent(
         for tool_call in message.tool_calls:
             name = tool_call.function.name
             arguments = tool_call.function.arguments
-            result = call_tool(db_path, name, arguments)
+            result = await asyncio.to_thread(call_tool, db_path, name, arguments)
             steps.append(ToolStep(name=name, arguments=arguments, result=result))
             messages.append(
                 {"role": "tool", "tool_call_id": tool_call.id, "content": result}
