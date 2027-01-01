@@ -17,16 +17,16 @@ def make_result(case_id: str) -> CaseResult:
 
 
 def test_run_survives_reopening(tmp_path: Path) -> None:
-    path = tmp_path / "data" / "runs.db"
+    url = f"sqlite:///{tmp_path / 'data' / 'runs.db'}"
     first, second = make_result("a"), make_result("b")
 
-    store = RunStore(path)
+    store = RunStore(url)
     run_id = store.create(total=2, agent="no-format").id
     store.add_result(run_id, 1, second)
     store.add_result(run_id, 0, first)
     store.finish(run_id, "finished")
 
-    run = RunStore(path).get(run_id)
+    run = RunStore(url).get(run_id)
     assert run is not None
     assert run.results == [first, second]
     assert (run.agent, run.status, run.score) == ("no-format", "finished", 1.0)

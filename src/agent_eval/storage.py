@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel
-from sqlalchemy import JSON, ForeignKey, create_engine, select, update
+from sqlalchemy import JSON, ForeignKey, create_engine, make_url, select, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from agent_eval.evaluator import CaseResult
@@ -78,9 +78,12 @@ def to_summary(record: RunRecord, statuses: list[str]) -> RunSummary:
 class RunStore:
     """负责保存和读取评测成绩。"""
 
-    def __init__(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self.engine = create_engine(f"sqlite:///{path}")
+    def __init__(self, url: str) -> None:
+        parsed = make_url(url)
+        if parsed.get_backend_name() == "sqlite" and parsed.database:
+            Path(parsed.database).parent.mkdir(parents=True, exist_ok=True)
+        # pool_pre_ping：使用前先检查连接，数据库重启过就自动重连
+        self.engine = create_engine(parsed, pool_pre_ping=True)
         Base.metadata.create_all(self.engine)
 
     def create(self, total: int, agent: str) -> RunSummary:

@@ -10,14 +10,13 @@ from pydantic import BaseModel, Field
 
 from agent_eval.agent import AGENTS, AgentConfig, AgentName, AgentResult, run_agent
 from agent_eval.compare import Comparison, compare_runs
-from agent_eval.config import create_client, ensure_database
+from agent_eval.config import create_client, ensure_database, get_runs_db_url
 from agent_eval.evaluator import Agent, CaseResult, evaluate
 from agent_eval.loader import load_cases
 from agent_eval.models import EvalCase
 from agent_eval.storage import Run, RunStore, RunSummary
 
 CASES_PATH = Path("cases/orders.jsonl")
-RUNS_DB_PATH = Path("data/runs.db")
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +27,7 @@ background_tasks: set[asyncio.Task[None]] = set()
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """服务启动时打开成绩库，并处理上次没跑完的评测。"""
-    store = RunStore(RUNS_DB_PATH)
+    store = RunStore(get_runs_db_url())
     store.mark_interrupted()
     app.state.store = store
     yield

@@ -57,7 +57,7 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         "\n".join(case.model_dump_json() for case in cases), encoding="utf-8"
     )
     monkeypatch.setattr("agent_eval.api.CASES_PATH", cases_path)
-    monkeypatch.setattr("agent_eval.api.RUNS_DB_PATH", tmp_path / "runs.db")
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'runs.db'}")
     monkeypatch.setattr("agent_eval.api.open_agent", open_fake_agent)
 
 

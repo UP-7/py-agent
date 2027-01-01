@@ -1,0 +1,8 @@
+# 先排除所有文件，再放行打包需要的，避免 .env 和成绩库进入镜像
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src
+!cases
+**/__pycache__

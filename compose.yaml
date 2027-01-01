@@ -1,0 +1,33 @@
+services:
+  # 评测服务
+  api:
+    build: .
+    image: agent-eval
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment:
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?请先在 .env 中填写}
+      DATABASE_URL: postgresql+psycopg://agent_eval:${POSTGRES_PASSWORD:?请先在 .env 中填写}@db:5432/agent_eval
+    # 等数据库可以连接了再启动
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # 保存成绩的数据库，没有开放端口，只有 api 能访问
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: agent_eval
+      POSTGRES_DB: agent_eval
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请先在 .env 中填写}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U agent_eval"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+# 数据卷：删掉容器，成绩也还在
+volumes:
+  db-data:
