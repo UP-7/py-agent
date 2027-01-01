@@ -5,11 +5,12 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from agent_eval.agent import AGENTS, AgentResult, run_agent
+from agent_eval.agent import AGENTS, AgentResult
 from agent_eval.config import ConfigError, create_client, ensure_database
 from agent_eval.evaluator import evaluate
 from agent_eval.failure import FAILURE_LABELS
 from agent_eval.loader import CaseLoadError, load_cases
+from agent_eval.runner import answer_question
 
 
 def main() -> None:
@@ -42,7 +43,7 @@ def main() -> None:
     db_path = ensure_database()
 
     async def agent(question: str) -> AgentResult:
-        return await run_agent(client, db_path, question, AGENTS[args.agent])
+        return await answer_question(client, db_path, question, AGENTS[args.agent])
 
     started = time.perf_counter()
     results = asyncio.run(evaluate(agent, cases, args.concurrency))

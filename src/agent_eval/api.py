@@ -8,12 +8,13 @@ from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from agent_eval.agent import AGENTS, AgentConfig, AgentName, AgentResult, run_agent
+from agent_eval.agent import AGENTS, AgentConfig, AgentName, AgentResult
 from agent_eval.compare import Comparison, compare_runs
 from agent_eval.config import create_client, ensure_database, get_runs_db_url
 from agent_eval.evaluator import Agent, CaseResult, evaluate
 from agent_eval.loader import load_cases
 from agent_eval.models import EvalCase
+from agent_eval.runner import answer_question
 from agent_eval.storage import Run, RunStore, RunSummary
 
 CASES_PATH = Path("cases/orders.jsonl")
@@ -51,7 +52,7 @@ async def open_agent(config: AgentConfig) -> AsyncIterator[Agent]:
         db_path = ensure_database()
 
         async def agent(question: str) -> AgentResult:
-            return await run_agent(client, db_path, question, config)
+            return await answer_question(client, db_path, question, config)
 
         yield agent
 

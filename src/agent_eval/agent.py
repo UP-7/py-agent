@@ -55,17 +55,19 @@ TOOLS: list[dict[str, Any]] = [
 
 
 class AgentConfig(BaseModel):
-    """一种 Agent 的设置：提示词、能用哪些工具、最多调用几次模型。"""
+    """一种 Agent 的设置：用哪种写法、提示词、能用哪些工具、最多调用几次模型。"""
 
+    framework: Literal["handwritten", "langgraph"] = "handwritten"
     prompt: str = SYSTEM_PROMPT
     tools: list[str] = ["get_schema", "run_sql", "get_date"]
     max_steps: int = 8
 
 
-AgentName = Literal["default", "no-format", "few-steps"]
+AgentName = Literal["default", "langgraph", "no-format", "few-steps"]
 
 AGENTS: dict[AgentName, AgentConfig] = {
     "default": AgentConfig(),
+    "langgraph": AgentConfig(framework="langgraph"),
     # 下面两种是故意变弱的，用来产生错题
     "no-format": AgentConfig(
         prompt="你是订单数据分析助手，通过查询 SQLite 数据库回答问题。"
